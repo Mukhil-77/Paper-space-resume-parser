@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paper Space – Resume Parser</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f3f5f9;--surface:#fff;--ink:#141b2d;--muted:#5f6b7e;--line:#dfe4ec;--soft:#f0f3f8;--brand:#2b45e6;--brand-ink:#fff;--marker:#ffe36e;--mk:linear-gradient(transparent 58%,#ffe36e 58%);--ok:#1f8a5b;--bad:#b3392b;--r:12px}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0e1320;--surface:#161d2e;--ink:#e8ecf5;--muted:#9aa6bb;--line:#273250;--soft:#1d2539;--brand:#8b9aff;--brand-ink:#0e1320;--mk:linear-gradient(transparent 58%,rgba(255,227,110,.4) 58%);--ok:#3fb985;--bad:#ef7b6c}.av{background:hsl(var(--h) 30% 24%)!important;color:hsl(var(--h) 70% 84%)!important}}
+@media print{:root{--bg:#fff;--surface:#fff;--ink:#141b2d;--muted:#5f6b7e;--line:#dfe4ec;--soft:#f0f3f8;--mk:linear-gradient(transparent 58%,#ffe36e 58%)}.top,.rail,.tabs,#toast{display:none!important}.grid{display:block;padding:0}.sheet{box-shadow:none!important;border:0!important;padding:0!important}.stats>div{border:1px solid var(--line)}}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "IBM Plex Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 28px;background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font:700 19px "Bricolage Grotesque",sans-serif}
+.brand small{font:400 13px "IBM Plex Sans";color:var(--muted);padding-left:10px;border-left:1px solid var(--line)}
+.logo{width:16px;height:21px;border-radius:3px;background:var(--ink);box-shadow:4px 4px 0 -1px var(--surface),4px 4px 0 0 var(--marker);margin-right:4px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);padding:7px 12px;border-radius:8px;font-weight:500;font-size:13px;transition:border-color .15s,color .15s,background .15s}
+.btn:hover{border-color:var(--brand);color:var(--brand)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.btn.primary:hover{filter:brightness(1.08);color:var(--brand-ink)}
+.danger:hover{color:var(--bad)!important;border-color:var(--bad)!important}
+.grid{display:grid;grid-template-columns:380px 1fr;gap:28px;padding:24px 28px 48px;max-width:1440px;margin:0 auto;align-items:start}
+.rail{display:flex;flex-direction:column;gap:14px;position:sticky;top:76px;max-height:calc(100vh - 96px)}
+.drop{border:1.5px dashed var(--line);border-radius:var(--r);padding:20px 16px;text-align:center;background:var(--surface);cursor:pointer;transition:border-color .15s,background .15s}
+.drop:hover,.drop.over{border-color:var(--brand);background:var(--soft)}
+.drop .dz{width:40px;height:40px;border-radius:50%;background:var(--soft);display:inline-grid;place-items:center;margin-bottom:8px;color:var(--brand)}
+.drop .dz .i{width:20px;height:20px}
+.drop strong{display:block;font:600 16px "Bricolage Grotesque"}
+.drop>span:last-child{color:var(--muted);font-size:13px}
+.queue{display:flex;flex-direction:column;gap:6px}
+.q{display:flex;align-items:center;gap:8px;font-size:13px;padding:8px 12px;border-radius:8px;background:var(--surface);border:1px solid var(--line)}
+.q.err{border-color:var(--bad);color:var(--bad)}
+.q b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.q button{border:0;background:none;color:inherit;padding:0 4px}
+.spin{width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--brand);border-radius:50%;animation:s .7s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+.tools{display:flex;gap:8px}
+.search{position:relative;flex:1;min-width:0}
+.search .i{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--muted)}
+.tools input,.tools select,textarea{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 10px}
+.tools input{width:100%;padding-left:32px}
+details.match{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px 14px}
+details.match summary{cursor:pointer;font-weight:600}
+details.match textarea{width:100%;min-height:90px;margin:10px 0;resize:vertical}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.count{font-size:13px;color:var(--muted);display:flex;justify-content:space-between}
+.list{list-style:none;margin:0;padding:0 2px 2px 0;overflow:auto;display:flex;flex-direction:column;gap:6px;min-height:80px}
+.item{width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;align-items:center;gap:12px;transition:border-color .15s,background .15s}
+.item:hover{border-color:var(--muted)}
+.item.sel{border-color:var(--brand);background:var(--soft);box-shadow:inset 3px 0 0 var(--brand)}
+.item .tx{flex:1;min-width:0;display:flex;flex-direction:column}
+.item b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item small{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.av{width:36px;height:36px;border-radius:50%;display:inline-grid;place-items:center;font:600 13px "IBM Plex Sans";background:hsl(var(--h) 60% 92%);color:hsl(var(--h) 50% 28%);flex:none}
+.av.lg{width:64px;height:64px;font:700 22px "Bricolage Grotesque"}
+.pill{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--soft);color:var(--muted)}
+.pill.m{background:var(--marker);color:#141b2d}
+.sheetwrap{min-width:0}
+.sheet{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:36px 40px;box-shadow:5px 5px 0 -1px var(--surface),5px 5px 0 0 var(--line),10px 10px 0 -1px var(--surface),10px 10px 0 0 var(--line)}
+.id{display:flex;gap:18px;align-items:center}
+.sheet h1{font:700 34px/1.1 "Bricolage Grotesque",sans-serif;margin:0 0 8px;letter-spacing:-.01em}
+.hl{background:var(--mk);padding:0 2px}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--muted);font-size:14px}
+.meta>*{display:inline-flex;align-items:center;gap:6px}
+.meta a{color:var(--brand);text-decoration:none}
+.meta a:hover{text-decoration:underline}
+.note{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-top:14px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0 6px}
+.stats>div{background:var(--soft);border-radius:10px;padding:14px 16px}
+.stats b{display:block;font:700 26px/1.2 "Bricolage Grotesque"}
+.stats span{font-size:13px;color:var(--muted)}
+.rg{display:flex;align-items:center;gap:12px}
+.ring{width:56px;height:56px;flex:none}
+.rt{fill:none;stroke:var(--line);stroke-width:6}
+.rv{fill:none;stroke-width:6;stroke-linecap:round}
+.ring text{font:700 15px "Bricolage Grotesque";fill:var(--ink)}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:22px 0 4px;flex-wrap:wrap}
+.tabs button{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:9px 12px;border-bottom:2px solid transparent;margin-bottom:-1px;color:var(--muted);font-weight:500;font-size:14px}
+.tabs button:hover{color:var(--ink)}
+.tabs button.on{color:var(--ink);border-color:var(--brand)}
+.tabs .sp{flex:1}
+.sheet h2{font:600 18px "Bricolage Grotesque",sans-serif;margin:28px 0 12px}
+.cat{margin-bottom:12px}
+.cat h4{margin:0 0 6px;font-size:13px;color:var(--muted);font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--mk);padding:2px 9px;border-radius:4px;font-size:14px;font-weight:500}
+.chip.hit{outline:2px solid var(--brand);outline-offset:1px}
+.chip.plain{background:var(--soft)}
+.tl{margin-left:5px;padding-left:22px;border-left:2px solid var(--line)}
+.entry{padding:8px 0 14px;position:relative}
+.tl .entry::before{content:"";position:absolute;left:-30px;top:13px;width:10px;height:10px;border-radius:50%;background:var(--surface);border:2px solid var(--brand)}
+.entry .head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.when{color:var(--muted);font-size:13px;white-space:nowrap;background:var(--soft);padding:1px 8px;border-radius:99px;align-self:flex-start}
+.org{color:var(--muted)}
+.entry ul{margin:6px 0 0;padding-left:20px}
+.entry li{margin:2px 0;max-width:80ch}
+.plain-list{margin:0;padding-left:20px}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px;overflow:auto;max-height:600px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.empty{background:var(--surface);border:1px dashed var(--line);border-radius:var(--r);padding:56px 30px;text-align:center}
+.empty h1{font:700 28px "Bricolage Grotesque";margin:12px 0 8px}
+.empty p{color:var(--muted);margin:0 auto;max-width:48ch}
+.art{width:120px;height:90px}
+.a1{fill:var(--soft);stroke:var(--line)}
+.a2{fill:var(--surface);stroke:var(--muted)}
+.a3{fill:var(--marker)}
+.a4{fill:var(--line)}
+.steps{display:flex;justify-content:center;gap:28px;margin-top:28px;flex-wrap:wrap;text-align:left}
+.steps div{max-width:150px;font-size:13px;color:var(--muted)}
+.steps b{display:block;color:var(--ink);font-size:14px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translate(-50%,20px);background:var(--ink);color:var(--surface);padding:10px 16px;border-radius:8px;opacity:0;pointer-events:none;transition:.2s;z-index:9;max-width:90vw;font-size:14px}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+.note-s{font-size:12px;color:var(--muted)}
+@media(max-width:960px){.grid{grid-template-columns:1fr;padding:14px}.top{padding:10px 14px}.rail{position:static;max-height:none}.sheet{padding:22px 18px}.sheet h1{font-size:26px}.stats{grid-template-columns:1fr}.id{align-items:flex-start}.av.lg{width:48px;height:48px;font-size:17px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12m0 0-4-4m4 4 4-4M4 20h16"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h10v11H9zM5 15V4h10"/></symbol>
+<symbol id="i-print" viewBox="0 0 24 24"><path d="M7 8V4h10v4M7 17H5v-6h14v6h-2M7 14h10v6H7z"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><path d="M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14zm9 2-4-4"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><path d="M4 6h16v12H4zM4 7l8 6 8-6"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><path d="M6 4h3l2 5-2 1a11 11 0 0 0 5 5l1-2 5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 4 6a2 2 0 0 1 2-2z"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></symbol>
+</defs></svg>
+<header class="top">
+  <div class="brand"><span class="logo"></span>Paper Space<small>Resume parser</small></div>
+  <div class="acts">
+    <button class="btn" id="exJson"><svg class="i"><use href="#i-download"/></svg>JSON</button>
+    <button class="btn" id="exCsv"><svg class="i"><use href="#i-download"/></svg>CSV</button>
+    <label class="btn" style="cursor:pointer"><svg class="i"><use href="#i-upload"/></svg>Import<input type="file" id="imp" accept=".json,application/json" hidden></label>
+    <button class="btn danger" id="clear"><svg class="i"><use href="#i-trash"/></svg>Clear all</button>
+    <button class="btn primary" id="upBtn"><svg class="i"><use href="#i-upload"/></svg>Upload resumes</button>
+  </div>
+</header>
+<main class="grid">
+  <aside class="rail">
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="Upload resumes">
+      <span class="dz"><svg class="i"><use href="#i-upload"/></svg></span>
+      <strong>Drop resumes here</strong>
+      <span>PDF, DOCX or TXT · up to 4 MB each · or click to browse</span>
+    </div>
+    <input type="file" id="file" multiple accept=".pdf,.docx,.txt" hidden>
+    <div class="queue" id="queue"></div>
+    <div class="tools">
+      <div class="search"><svg class="i"><use href="#i-search"/></svg><input type="search" id="q" placeholder="Search name, skill, school" aria-label="Search"></div>
+      <select id="sort" aria-label="Sort">
+        <option value="new">Newest</option>
+        <option value="name">Name</option>
+        <option value="exp">Experience</option>
+        <option value="score">Completeness</option>
+        <option value="match" disabled>Job match</option>
+      </select>
+    </div>
+    <details class="match" id="matchBox">
+      <summary>Match to a job</summary>
+      <textarea id="jd" placeholder="Paste a job description"></textarea>
+      <div class="row"><button class="btn primary" id="runMatch">Rank candidates</button><button class="btn" id="resetMatch">Reset</button></div>
+      <div class="chips" id="jdSkills" style="margin-top:8px"></div>
+    </details>
+    <div class="count"><span id="count"></span><span class="note-s">Saved in this browser only</span></div>
+    <ul class="list" id="list"></ul>
+  </aside>
+  <section class="sheetwrap" id="detail"></section>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const KEY = "paperspace.resumes.v1";
+const MAX = 4 * 1024 * 1024;
+const state = { items: load(), selected: null, tab: "parsed", jd: null, queue: [] };
+state.selected = state.items[0]?.id ?? null;
+
+function load() { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } }
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state.items)); }
+  catch {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state.items.map(i => ({ ...i, data: { ...i.data, text: "" } }))));
+      toast("Storage is nearly full. Raw text was dropped to keep your resumes.");
+    } catch { toast("Browser storage is full. Export your data, then remove some resumes."); }
+  }
+}
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const flat = d => Object.values(d.skills || {}).flat();
+const ico = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const hue = s => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
+const initials = n => (n || "?").split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase() || "?";
+const avatar = (n, big) => `<span class="av ${big ? "lg" : ""}" style="--h:${hue(n || "")}">${esc(initials(n))}</span>`;
+const ring = p => {
+  const c = p >= 70 ? "var(--ok)" : p >= 40 ? "#c98a00" : "var(--bad)";
+  return `<svg class="ring" viewBox="0 0 64 64" role="img" aria-label="${p}% complete"><circle cx="32" cy="32" r="26" class="rt"/><circle cx="32" cy="32" r="26" class="rv" stroke="${c}" stroke-dasharray="${(p * 1.634).toFixed(1)} 163.4" transform="rotate(-90 32 32)"/><text x="32" y="37" text-anchor="middle">${p}%</text></svg>`;
+};
+let toastTimer;
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("on");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("on"), 3200);
+}
+function download(name, mime, content) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([content], { type: mime }));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function matchOf(it) {
+  if (!state.jd || !state.jd.length) return null;
+  const want = new Set(state.jd.map(s => s.toLowerCase()));
+  const got = flat(it.data).filter(s => want.has(s.toLowerCase()));
+  return Math.round((got.length / want.size) * 100);
+}
+function haystack(it) {
+  const d = it.data;
+  return [it.file, d.name, d.email, d.location, ...flat(d), ...d.education.map(e => e.degree + " " + e.institution),
+    ...d.experience.map(e => e.title + " " + e.company)].join(" ").toLowerCase();
+}
+function visible() {
+  const q = $("#q").value.trim().toLowerCase();
+  const sort = $("#sort").value;
+  const rows = state.items.filter(i => !q || haystack(i).includes(q));
+  const by = {
+    new: (a, b) => b.parsedAt - a.parsedAt,
+    name: (a, b) => (a.data.name || a.file).localeCompare(b.data.name || b.file),
+    exp: (a, b) => b.data.experience_years - a.data.experience_years,
+    score: (a, b) => b.data.score - a.data.score,
+    match: (a, b) => (matchOf(b) ?? -1) - (matchOf(a) ?? -1),
+  };
+  return rows.sort(by[sort] || by.new);
+}
+
+function renderQueue() {
+  $("#queue").innerHTML = state.queue.map(q => `
+    <div class="q ${q.err ? "err" : ""}">${q.err ? "" : '<span class="spin"></span>'}
+      <b title="${esc(q.err || q.name)}">${esc(q.name)}${q.err ? " – " + esc(q.err) : ""}</b>
+      ${q.err ? `<button data-dismiss="${q.id}" aria-label="Dismiss">✕</button>` : ""}
+    </div>`).join("");
+}
+function renderList() {
+  const rows = visible();
+  $("#count").textContent = `${rows.length} of ${state.items.length} resume${state.items.length === 1 ? "" : "s"}`;
+  $("#list").innerHTML = rows.map(it => {
+    const d = it.data, m = matchOf(it);
+    const sub = [d.experience_years ? d.experience_years + " yrs" : "", flat(d).slice(0, 3).join(", ")].filter(Boolean).join(" · ");
+    return `<li><button class="item ${it.id === state.selected ? "sel" : ""}" data-id="${it.id}">
+      ${avatar(d.name || it.file)}<span class="tx"><b>${esc(d.name || it.file)}</b><small>${esc(sub || it.file)}</small></span>
+      <span class="pill ${m !== null ? "m" : ""}" title="${m !== null ? "Job match" : "Profile completeness"}">${m !== null ? m + "%" : d.score + "%"}</span></button></li>`;
+  }).join("") || `<li class="note-s" style="padding:8px">${state.items.length ? "No resumes match your search." : "No resumes yet."}</li>`;
+}
+
+const chips = (list, hits = new Set()) => list.map(s => `<span class="chip ${hits.has(s.toLowerCase()) ? "hit" : ""}">${esc(s)}</span>`).join("");
+const sec = (title, body) => body ? `<h2>${title}</h2>${body}` : "";
+const bullets = a => a.length ? `<ul class="plain-list">${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+
+function renderDetail() {
+  const it = state.items.find(i => i.id === state.selected);
+  const box = $("#detail");
+  if (!it) {
+    box.innerHTML = `<div class="empty"><svg class="art" viewBox="0 0 120 90" aria-hidden="true"><rect class="a1" x="34" y="12" width="64" height="76" rx="4"/><rect class="a2" x="22" y="4" width="64" height="76" rx="4"/><rect class="a3" x="32" y="16" width="34" height="7" rx="2"/><rect class="a4" x="32" y="32" width="44" height="4" rx="2"/><rect class="a4" x="32" y="42" width="38" height="4" rx="2"/><rect class="a4" x="32" y="52" width="44" height="4" rx="2"/></svg>
+      <h1>No resumes yet</h1><p>Upload resumes to extract contact details, skills, experience and education into a clean profile.</p>
+      <div class="steps"><div><b>1. Upload</b>PDF, DOCX or TXT files</div><div><b>2. Review</b>Check the parsed profile</div><div><b>3. Match</b>Rank against a job description</div></div></div>`;
+    return;
+  }
+  const d = it.data, hits = new Set((state.jd || []).map(s => s.toLowerCase()));
+  const links = [d.links.linkedin, d.links.github, ...d.links.other].filter(Boolean);
+  const m = matchOf(it);
+  let body = "";
+  if (state.tab === "raw") body = `<pre>${esc(d.text || "Raw text was not saved for this resume.")}</pre>`;
+  else if (state.tab === "json") { const { text, ...rest } = d; body = `<pre>${esc(JSON.stringify(rest, null, 2))}</pre>`; }
+  else {
+    const skills = Object.entries(d.skills).map(([g, l]) => `<div class="cat"><h4>${esc(g)}</h4><div class="chips">${l.map(s => `<span class="chip ${g === "Other" ? "plain" : ""} ${hits.has(s.toLowerCase()) ? "hit" : ""}">${esc(s)}</span>`).join("")}</div></div>`).join("");
+    const exp = d.experience.map(e => `<article class="entry"><div class="head"><strong>${esc(e.title || "Role")}</strong><span class="when">${esc(e.period)}</span></div>${e.company ? `<div class="org">${esc(e.company)}</div>` : ""}${bullets(e.details)}</article>`).join("");
+    const edu = d.education.map(e => `<article class="entry"><div class="head"><strong>${esc(e.degree || e.institution)}</strong><span class="when">${esc(e.period)}</span></div><div class="org">${esc([e.degree ? e.institution : "", e.score].filter(Boolean).join(" · "))}</div></article>`).join("");
+    const proj = d.projects.map(p => `<article class="entry"><strong>${esc(p.name)}</strong>${bullets(p.description)}</article>`).join("");
+    body = sec("Summary", d.summary ? `<p style="max-width:80ch;margin:0">${esc(d.summary)}</p>` : "") + sec(`Skills (${d.skill_count})`, skills)
+      + sec("Experience", exp && `<div class="tl">${exp}</div>`) + sec("Education", edu && `<div class="tl">${edu}</div>`) + sec("Projects", proj)
+      + sec("Certifications", bullets(d.certifications)) + sec("Achievements", bullets(d.achievements))
+      + sec("Languages", d.languages.length ? `<div class="chips">${chips(d.languages).replace(/class="chip /g, 'class="chip plain ')}</div>` : "");
+  }
+  box.innerHTML = `<div class="sheet">
+    <div class="id">${avatar(d.name || it.file, true)}<div>
+      <h1><span class="hl">${esc(d.name || "Name not found")}</span></h1>
+      <div class="meta">
+        ${d.email ? `<a href="mailto:${esc(d.email)}">${ico("mail")}${esc(d.email)}</a>` : ""}
+        ${d.phone ? `<span>${ico("phone")}${esc(d.phone)}</span>` : ""}
+        ${d.location ? `<span>${ico("pin")}${esc(d.location)}</span>` : ""}
+        ${links.map(l => `<a href="${esc(l)}" target="_blank" rel="noopener">${ico("link")}${esc(l.replace(/^https?:\/\/(www\.)?/, ""))}</a>`).join("")}
+      </div></div></div>
+    <div class="note">${ico("file")}${esc(it.file)} · parsed ${new Date(it.parsedAt).toLocaleString()}</div>
+    <div class="stats">
+      <div><b>${d.experience_years || "0"}</b><span>Years of experience</span></div>
+      <div><b>${m !== null ? m + "%" : d.skill_count}</b><span>${m !== null ? "Job match" : "Skills found"}</span></div>
+      <div class="rg">${ring(d.score)}<span>Profile completeness</span></div>
+    </div>
+    <div class="tabs" role="tablist">
+      ${[["parsed", "Parsed"], ["raw", "Raw text"], ["json", "JSON"]].map(([k, l]) => `<button role="tab" class="${state.tab === k ? "on" : ""}" data-tab="${k}">${l}</button>`).join("")}
+      <span class="sp"></span>
+      <button data-act="copy">${ico("copy")}Copy</button><button data-act="dl">${ico("download")}JSON</button><button data-act="print">${ico("print")}Print</button><button data-act="del" class="danger">${ico("trash")}Delete</button>
+    </div>
+    ${body}
+  </div>`;
+}
+function render() { renderQueue(); renderList(); renderDetail(); }
+
+async function ingest(files) {
+  for (const f of files) {
+    const id = crypto.randomUUID();
+    const job = { id, name: f.name };
+    state.queue.push(job);
+    renderQueue();
+    try {
+      if (!/\.(pdf|docx|txt)$/i.test(f.name)) throw new Error("Use PDF, DOCX or TXT");
+      if (f.size > MAX) throw new Error("Larger than 4 MB");
+      const fd = new FormData(); fd.append("file", f);
+      const res = await fetch("/api/parse", { method: "POST", body: fd });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.detail || `Upload failed (${res.status})`);
+      const dupe = state.items.findIndex(i => i.file === f.name && i.size === f.size);
+      const item = { id, file: f.name, size: f.size, parsedAt: Date.now(), data: body.data };
+      if (dupe >= 0) state.items.splice(dupe, 1);
+      state.items.unshift(item);
+      state.selected = id;
+      state.tab = "parsed";
+      state.queue = state.queue.filter(q => q.id !== id);
+      save();
+    } catch (e) {
+      job.err = e.message;
+    }
+    render();
+  }
+}
+
+$("#drop").addEventListener("click", () => $("#file").click());
+$("#drop").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("#file").click(); } });
+$("#file").addEventListener("change", e => { ingest([...e.target.files]); e.target.value = ""; });
+["dragenter", "dragover"].forEach(ev => $("#drop").addEventListener(ev, e => { e.preventDefault(); $("#drop").classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => $("#drop").addEventListener(ev, e => { e.preventDefault(); $("#drop").classList.remove("over"); }));
+$("#drop").addEventListener("drop", e => ingest([...e.dataTransfer.files]));
+window.addEventListener("dragover", e => e.preventDefault());
+window.addEventListener("drop", e => e.preventDefault());
+
+$("#queue").addEventListener("click", e => {
+  const id = e.target.closest("[data-dismiss]")?.dataset.dismiss;
+  if (id) { state.queue = state.queue.filter(q => q.id !== id); renderQueue(); }
+});
+$("#list").addEventListener("click", e => {
+  const id = e.target.closest("[data-id]")?.dataset.id;
+  if (id) { state.selected = id; renderList(); renderDetail(); $(`#list [data-id="${id}"]`)?.focus({ preventScroll: true }); if (innerWidth < 960) $("#detail").scrollIntoView({ behavior: "smooth" }); }
+});
+$("#upBtn").addEventListener("click", () => $("#file").click());
+$("#list").addEventListener("keydown", e => {
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  e.preventDefault();
+  const btns = [...document.querySelectorAll("#list .item")];
+  const next = btns[btns.indexOf(document.activeElement) + (e.key === "ArrowDown" ? 1 : -1)];
+  if (next) next.click();
+});
+$("#q").addEventListener("input", renderList);
+$("#sort").addEventListener("change", renderList);
+
+$("#detail").addEventListener("click", async e => {
+  const tab = e.target.closest("[data-tab]")?.dataset.tab;
+  if (tab) { state.tab = tab; renderDetail(); return; }
+  const act = e.target.closest("[data-act]")?.dataset.act;
+  const it = state.items.find(i => i.id === state.selected);
+  if (!act || !it) return;
+  const { text, ...rest } = it.data;
+  const json = JSON.stringify({ file: it.file, ...rest }, null, 2);
+  if (act === "copy") { try { await navigator.clipboard.writeText(json); toast("JSON copied"); } catch { toast("Copy failed. Use Download instead."); } }
+  if (act === "print") window.print();
+  if (act === "dl") download((it.data.name || "resume").replace(/\W+/g, "_") + ".json", "application/json", json);
+  if (act === "del" && confirm("Delete this resume from your browser?")) {
+    state.items = state.items.filter(i => i.id !== it.id);
+    state.selected = state.items[0]?.id ?? null;
+    save(); render(); toast("Resume deleted");
+  }
+});
+
+$("#runMatch").addEventListener("click", async () => {
+  const text = $("#jd").value.trim();
+  if (!text) return toast("Paste a job description first");
+  try {
+    const res = await fetch("/api/skills", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+    if (!res.ok) throw new Error();
+    const { skills } = await res.json();
+    if (!skills.length) return toast("No known skills found in that text");
+    state.jd = skills;
+    $("#jdSkills").innerHTML = chips(skills);
+    $("#sort option[value=match]").disabled = false;
+    $("#sort").value = "match";
+    render();
+  } catch { toast("Could not analyse the job description"); }
+});
+$("#resetMatch").addEventListener("click", () => {
+  state.jd = null; $("#jd").value = ""; $("#jdSkills").innerHTML = "";
+  $("#sort option[value=match]").disabled = true;
+  if ($("#sort").value === "match") $("#sort").value = "new";
+  render();
+});
+
+const csvCell = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+$("#exJson").addEventListener("click", () => {
+  if (!state.items.length) return toast("Nothing to export yet");
+  const out = state.items.map(({ file, data }) => { const { text, ...rest } = data; return { file, ...rest }; });
+  download("resumes.json", "application/json", JSON.stringify(out, null, 2));
+});
+$("#exCsv").addEventListener("click", () => {
+  if (!state.items.length) return toast("Nothing to export yet");
+  const head = ["file", "name", "email", "phone", "location", "linkedin", "github", "experience_years", "completeness", "skills", "education", "latest_role"];
+  const rows = state.items.map(({ file, data: d }) => [
+    file, d.name, d.email, d.phone, d.location, d.links.linkedin, d.links.github, d.experience_years, d.score,
+    flat(d).join("; "), d.education.map(e => [e.degree, e.institution].filter(Boolean).join(", ")).join("; "),
+    d.experience[0] ? [d.experience[0].title, d.experience[0].company].filter(Boolean).join(" @ ") : "",
+  ]);
+  download("resumes.csv", "text/csv", [head, ...rows].map(r => r.map(csvCell).join(",")).join("\n"));
+});
+$("#imp").addEventListener("change", async e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  try {
+    const arr = JSON.parse(await f.text());
+    if (!Array.isArray(arr)) throw new Error();
+    let n = 0;
+    for (const o of arr) {
+      if (!o || typeof o !== "object" || !o.skills || !o.links) continue;
+      const { file, ...data } = o;
+      state.items.push({ id: crypto.randomUUID(), file: file || "imported.json", size: 0, parsedAt: Date.now(), data: { text: "", education: [], experience: [], projects: [], certifications: [], achievements: [], languages: [], ...data } });
+      n++;
+    }
+    if (!n) throw new Error();
+    state.selected ||= state.items[0].id;
+    save(); render(); toast(`Imported ${n} resume${n === 1 ? "" : "s"}`);
+  } catch { toast("That file is not a Paper Space JSON export"); }
+});
+$("#clear").addEventListener("click", () => {
+  if (!state.items.length) return;
+  if (confirm(`Remove all ${state.items.length} saved resumes from this browser?`)) {
+    state.items = []; state.selected = null; save(); render(); toast("All resumes removed");
+  }
+});
+
+render();
+</script>
+</body>
+</html>
