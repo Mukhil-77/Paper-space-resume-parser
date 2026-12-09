@@ -1,11 +1,13 @@
 import io
 import re
 from datetime import date
+from pathlib import Path
 
 from docx import Document
 from docx.table import Table
 from docx.text.paragraph import Paragraph
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from pypdf import PdfReader
 
@@ -451,23 +453,64 @@ def parse_text(raw):
     }
 
 
+INDEX_FILE = Path(__file__).resolve().parent.parent / "public" / "index.html"
+
+
+async def process_upload(upload):
+    data = await upload.read()
+    if not data:
+        raise HTTPException(400, "The uploaded file is empty.")
+    if len(data) > MAX_BYTES:
+        raise HTTPException(413, "File is larger than 4 MB.")
+    filename = upload.filename or ""
+    return {"file": filename, "size": len(data), "data": parse_text(extract_text(filename, data))}
+
+
+def process_skills(text):
+    grouped = extract_skills(str(text)[:20000])
+    return {"skills": [s for group in grouped.values() for s in group]}
+
+
+@app.get("/", include_in_schema=False)
+def home():
+    return FileResponse(INDEX_FILE)
+
+
 @app.get("/api/health")
+@app.get("/health", include_in_schema=False)
 def health():
     return {"status": "ok"}
 
 
 @app.post("/api/parse")
+@app.post("/parse", include_in_schema=False)
 async def parse(file: UploadFile = File(...)):
-    data = await file.read()
-    if not data:
-        raise HTTPException(400, "The uploaded file is empty.")
-    if len(data) > MAX_BYTES:
-        raise HTTPException(413, "File is larger than 4 MB.")
-    text = extract_text(file.filename or "", data)
-    return {"file": file.filename, "size": len(data), "data": parse_text(text)}
+    return await process_upload(file)
 
 
 @app.post("/api/skills")
+@app.post("/skills", include_in_schema=False)
 def skills(body: TextBody):
-    grouped = extract_skills(body.text[:20000])
-    return {"skills": [s for group in grouped.values() for s in group]}
+    return process_skills(body.text)
+
+
+@app.post("/{path:path}", include_in_schema=False)
+async def post_fallback(request: Request):
+    if request.headers.get("content-type", "").startswith("multipart/"):
+        form = await request.form()
+        upload = form.get("file")
+        if upload is None or not hasattr(upload, "read"):
+            raise HTTPException(400, "No file received.")
+        return await process_upload(upload)
+    try:
+        payload = await request.json()
+        return process_skills(payload["text"])
+    except Exception as exc:
+        raise HTTPException(400, "Invalid request.") from exc
+
+
+@app.get("/{path:path}", include_in_schema=False)
+def get_fallback(path: str):
+    if path.startswith("api") or path.endswith("health"):
+        return {"status": "ok"}
+    return FileResponse(INDEX_FILE)
